@@ -492,7 +492,7 @@ function stamp() { var d = new Date(); return today() + '_' + pad(d.getHours()) 
 function showDate(iso) {
   var p = (iso || '').split('-');
   if (p.length !== 3) return iso || '';
-  var bln = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  var bln = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   return +p[2] + ' ' + bln[+p[1] - 1] + ' ' + p[0];
 }
 function esc(s) {
@@ -502,7 +502,28 @@ function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : ''; }
 function getTask() { return state.tasks.filter(function (t) { return t.id === cur; })[0]; }
 
 /* ---------- Simpan dan muat ---------- */
+/* ---------- Last edited: siapa dan kapan terakhir mengubah ---------- */
+var NKEY = 'work-journal-name';
+var myName = '';
+try { myName = localStorage.getItem(NKEY) || ''; } catch (e) {}
+var skipStamp = false;
+var HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+function editorName() {
+  if (!myName) {
+    var n = window.prompt('Siapa nama Anda? Nama ini muncul di kotak Last edited supaya rekan tahu siapa yang terakhir mengubah.', '');
+    myName = (n || '').replace(/^\s+|\s+$/g, '') || 'Tanpa nama';
+    try { localStorage.setItem(NKEY, myName); } catch (e) {}
+  }
+  return myName;
+}
+function fmtEdit(iso) {
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return HARI[d.getDay()] + ', ' + d.getDate() + ' ' + BLN[d.getMonth()] + ' ' + d.getFullYear() + ' · ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
 function save() {
+  if (!skipStamp) state.lastEdit = { by: editorName(), at: new Date().toISOString() };
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch (e) { msg = 'Gagal menyimpan di browser. Gunakan Export backup supaya data aman.'; }
   if (fsState !== 'on') setDirty(true);
@@ -600,7 +621,7 @@ function pullFromFile() {
     if (!text.trim()) { fsState = 'on'; writeFile(); msg = 'File masih kosong, diisi dengan data saat ini.'; return; }
     state = parseBackup(text); fsState = 'on';
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
-    msg = 'Data dimuat dari file ' + fh.name + '.';
+    msg = 'Data dimuat dari file ' + fh.name + '.'; remoteNew = null;
   }).catch(function () {
     fsState = 'off'; fh = null; msg = 'File tidak bisa dibaca atau bukan file Work journal. Hubungkan ulang.';
   }).then(function () { if (cur && !getTask()) cur = null; draw(); });
@@ -639,6 +660,34 @@ function fsInit() {
     });
   }).catch(function () {});
 }
+var remoteNew = null;
+function editBox() {
+  var le = state.lastEdit;
+  var h = '<div class="card" id="editbox" style="margin-bottom:12px"><b>Last edited:</b> ' +
+    (le && le.at ? '<b>' + esc(le.by || 'Tanpa nama') + '</b> · ' + esc(fmtEdit(le.at)) : '<span class="sub">belum ada pengeditan</span>') +
+    ' <button class="small" data-act="setname" style="margin-left:6px">Ubah nama saya</button>';
+  if (!fsOK) h += '<div class="sub" style="margin-top:6px">Browser ini tidak bisa memberi tahu otomatis kalau ada pembaruan. Cocokkan tanggal di atas dengan file cadangan terbaru di folder tim. Kalau file itu lebih baru, klik Import backup.</div>';
+  else if (fsState === 'on') h += '<div class="sub" style="margin-top:6px;color:var(--ok)">✓ Tersambung ke file tim. Anda akan diberi tahu kalau ada versi yang lebih baru.</div>';
+  else h += '<div class="sub" style="margin-top:6px">Anda belum tersambung ke file folder tim, jadi aplikasi tidak bisa memberi tahu kalau ada pembaruan. <button class="primary small" data-act="fsopen" style="margin-left:6px">Sambungkan ke file tim</button></div>';
+  return h + '</div>';
+}
+function remoteBox() {
+  if (!remoteNew || fsState !== 'on') return '';
+  return '<div class="card" style="margin-bottom:12px;background:var(--note-bg);border-color:transparent;color:var(--note-text)"><b>Ada versi yang lebih baru.</b> Diubah oleh ' +
+    esc(remoteNew.by || 'Tanpa nama') + ' pada ' + esc(fmtEdit(remoteNew.at)) + '. Muat supaya data Anda terbaru. <button class="small" data-act="fsload" style="margin-left:6px">Muat versi terbaru</button></div>';
+}
+function updRemote() { var d = document.getElementById('remote'); if (d) d.innerHTML = remoteBox(); }
+function checkRemote() {
+  if (fsState !== 'on' || !fh) return;
+  fh.getFile().then(function (f) { return f.text(); }).then(function (text) {
+    var data = JSON.parse(text), le = data && data.lastEdit, mine = state.lastEdit;
+    remoteNew = (le && le.at && (!mine || !mine.at || le.at > mine.at)) ? le : null;
+    updRemote();
+  }).catch(function () {});
+}
+window.addEventListener('focus', checkRemote);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) checkRemote(); });
+setInterval(checkRemote, 60000);
 function fsBox() {
   if (!fsOK) return '<div class="card sub" style="margin-bottom:12px">Auto-save to a file is only available in Google Chrome or Edge. In this browser, use Export and Import backup.</div>';
   if (fsState === 'on') return '<div class="card" style="margin-bottom:12px"><span id="fsline" style="color:var(--ok)">✓ Tersambung ke file <b>' + esc(fh.name) + '</b>. Setiap perubahan tersimpan otomatis.</span> <button class="small" data-act="fsoff" style="margin-left:6px">Disconnect</button></div>';
@@ -651,7 +700,7 @@ function load() {
     if (raw) { state = normalize(JSON.parse(raw)); return; }
   } catch (e) {}
   state = demoData();
-  save();
+  skipStamp = true; save(); skipStamp = false;
   setDirty(false);
 }
 function touch(t) { t.upd = today(); save(); }
@@ -674,8 +723,10 @@ function importBackup(file) {
     try {
       var data = JSON.parse(r.result);
       if (!data || !Array.isArray(data.tasks)) throw new Error('format');
-      if (!confirm('Mengimpor akan MENGGANTI semua task di browser ini dengan isi file (' + data.tasks.length + ' task). Lanjutkan?')) return;
-      state = normalize(data); cur = null; save(); setDirty(false);
+      var older = data.lastEdit && data.lastEdit.at && state.lastEdit && state.lastEdit.at && data.lastEdit.at < state.lastEdit.at;
+      var warn = older ? 'PERHATIAN: file ini LEBIH LAMA (diedit ' + fmtEdit(data.lastEdit.at) + ') daripada data di browser ini (diedit ' + fmtEdit(state.lastEdit.at) + '). ' : '';
+      if (!confirm(warn + 'Mengimpor akan MENGGANTI semua task di browser ini dengan isi file (' + data.tasks.length + ' task). Lanjutkan?')) return;
+      state = normalize(data); cur = null; skipStamp = true; save(); skipStamp = false; setDirty(false);
       msg = 'Cadangan berhasil dimuat (' + data.tasks.length + ' task).';
     } catch (e) { msg = 'File tidak bisa dibaca. Pastikan ini file cadangan Work journal (.json).'; }
     draw();
@@ -741,12 +792,12 @@ setInterval(function () {
 function viewHome() {
   var h = '<div class="bar"><div class="hl"><div class="bigscript" role="heading" aria-level="1">Work Journal</div><div class="sub">Pick a task to see its workflow</div></div>' + clockHtml() + '</div>' +
     
-    '<input type="file" id="file" accept=".json,application/json" style="display:none">' + guideBox() + '<div id="dirty">' + dirtyBox() + '</div>' + fsBox();
+    '<input type="file" id="file" accept=".json,application/json" style="display:none">' + guideBox() + '<div id="remote">' + remoteBox() + '</div>' + editBox() + '<div id="dirty">' + dirtyBox() + '</div>' + fsBox();
   if (!state.tasks.length) h += '<div class="card sub">Belum ada task. Klik "New flow" untuk mulai.</div>';
   h += '<div class="folders">';
   state.tasks.forEach(function (t, ti) {
     h += '<button class="task" data-act="open" data-id="' + esc(t.id) + '"><b>' + esc(t.name) + '</b>' +
-      '<div class="sub">' + esc(t.cat || 'Tanpa kategori') + ' · ' + t.steps.length + ' langkah · diperbarui ' + esc(showDate(t.upd)) + '</div></button>';
+      '<div class="sub">' + t.steps.length + (t.steps.length === 1 ? ' step' : ' steps') + ' · updated ' + esc(showDate(t.upd)) + '</div></button>';
   });
   h += '<div class="btns toolbar"><button class="primary" data-act="newtask">+ New flow</button>' +
     '<button data-act="export">Export backup</button>' +
@@ -789,9 +840,9 @@ function viewTask() {
   var h = '<div class="back"><button data-act="back">← All tasks</button>' +
     (fsState === 'on' ? ' <span id="fsline" class="sub">✓ Tersimpan otomatis ke ' + esc(fh.name) + '</span>' : fsState === 'need-permission' ? ' <span class="sub" style="color:var(--danger)">File belum tersambung. Kembali ke All tasks untuk mengizinkan.</span>' : '') + '</div><div id="dirty">' + dirtyBox() + '</div>' +
     '<div class="card" style="margin-bottom:12px">' +
-    '<div class="row2"><div><label>Task name</label><input type="text" data-f="name" value="' + esc(t.name) + '"></div>' +
-    '<div><label>Category</label><input type="text" data-f="cat" value="' + esc(t.cat) + '"></div></div>' +
-    '<div class="sub" style="margin-top:8px">Terakhir diperbarui ' + esc(showDate(t.upd)) + '</div></div>';
+    '<div class="row2" style="grid-template-columns:1fr"><div><label>Task name</label><input type="text" data-f="name" value="' + esc(t.name) + '"></div>' +
+    '</div>' +
+    '<div class="sub" style="margin-top:8px">Last updated ' + esc(showDate(t.upd)) + '</div></div>';
 
   var head = h; h = '';
   if (s) {
@@ -855,6 +906,11 @@ app.addEventListener('click', function (e) {
   else if (act === 'fsopen') { fsConnect(true); return; }
   else if (act === 'fsresume') { fsResume(); return; }
   else if (act === 'fsoff') { fsDisconnect(); return; }
+  else if (act === 'fsload') { remoteNew = null; pullFromFile(); return; }
+  else if (act === 'setname') {
+    var nn = window.prompt('Nama Anda (muncul di kotak Last edited):', myName);
+    if (nn !== null && nn.replace(/^\s+|\s+$/g, '')) { myName = nn.replace(/^\s+|\s+$/g, ''); try { localStorage.setItem(NKEY, myName); } catch (e) {} }
+  }
   else if (act === 'import') { document.getElementById('file').click(); return; }
   else if (act === 'pick') { sel = +b.dataset.i; }
   else if (act === 'closestep') { sel = -1; }
