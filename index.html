@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Work journal (salinan aman)</title>
+<meta name="claude:search" content="A journal-style planner that shows work tasks as colourful paper folders. Open a folder to see its steps as stacked tabs with notes, links and a skill box. Dusty pink, sage and camel colours on a cream page with a green frame. Also called a work-flow diary or task folder board.">
+
+<!-- ============================================================
+     BAGIAN 1: TAMPILAN
+     Semua warna, font, dan bentuk ada di sini. Kalau desain UI/UX
+     sudah jadi, cukup ubah bagian ini tanpa menyentuh bagian fungsi.
+     ============================================================ -->
+<style>
+/* Gaya: jurnal / diary dengan folder warna-warni. Rapi tapi sedikit miring-miring. */
+:root{
+  --bg:#7d8c68; --card:#fffaf0; --text:#4a3626; --muted:#7a6552; --line:#d8c9ad;
+  --accent:#c48494; --accent-bg:#f0d3d9; --brown:#5b4636;
+  --note-bg:#fff3b8; --note-text:#5c4510;
+  --ok:#2d7a3e; --danger:#b3302b;
+  --radius:999px; --paper:#efe9d3; --pink:#d9a1ae;
+  --font:"Avenir Next","Nunito","Trebuchet MS",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+}
+*{box-sizing:border-box}
+body{margin:0;color:var(--text);font-family:var(--font);font-size:15px;line-height:1.5;
+  background-color:var(--bg);
+  background-image:radial-gradient(rgba(255,255,255,.22) 1.2px,transparent 1.4px),radial-gradient(rgba(91,70,54,.07) 1px,transparent 1.3px);
+  background-size:22px 22px,13px 13px;background-position:0 0,6px 9px}
+.wrap{max-width:980px;margin:0 auto;padding:26px 18px 56px}
+h1{display:inline-block;margin:0;font-family:var(--serif);font-style:italic;font-weight:400;font-size:38px;line-height:1.1;
+  color:#fffaf0;background:#c48494;padding:6px 20px 10px;transform:rotate(-2deg);box-shadow:2px 3px 0 rgba(91,70,54,.18);
+  clip-path:polygon(0 4%,3% 0,98% 3%,100% 96%,96% 100%,2% 97%)}
+.sub{font-size:13px;color:var(--muted)}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;justify-content:space-between;margin-bottom:22px}
+.bar .sub{display:inline-block;margin:8px 0 0 10px;background:var(--paper);color:var(--brown);padding:3px 12px;font-family:var(--serif);font-style:italic;font-size:14px;transform:rotate(1deg);box-shadow:1px 2px 0 rgba(91,70,54,.15)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;font-size:14px;background:var(--card);color:var(--brown);border:2px solid var(--brown);border-radius:var(--radius);padding:6px 15px;cursor:pointer;box-shadow:2px 2px 0 var(--brown);transition:transform .12s,box-shadow .12s}
+button:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--brown)}
+button:active{transform:translate(1px,1px);box-shadow:0 0 0 var(--brown)}
+button:disabled{opacity:.45;cursor:default;transform:none;box-shadow:2px 2px 0 var(--brown)}
+button.primary{background:var(--pink);color:var(--brown);font-weight:700}
+button.danger{color:var(--danger);border-color:var(--danger);box-shadow:2px 2px 0 var(--danger)}
+button.small{font-size:13px;padding:3px 11px}
+
+/* ---- Folder (daftar task) ---- */
+.folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:34px 24px;margin:34px 0 12px}
+.task{--fc:#c78a96;position:relative;display:block;width:100%;text-align:left;background:var(--fc);color:var(--brown);
+  border:0;border-radius:4px 16px 16px 16px;padding:40px 16px 16px;min-height:150px;
+  box-shadow:0 3px 0 rgba(91,70,54,.22),0 10px 18px rgba(91,70,54,.14);transform:rotate(-1.2deg);transition:transform .15s}
+.task::before{content:"";position:absolute;left:0;top:-16px;width:46%;height:18px;background:var(--fc);border-radius:12px 14px 0 0}
+.task::after{content:"";position:absolute;left:12px;right:14px;top:10px;height:3px;border-radius:2px;background:rgba(255,255,255,.55)}
+.task:nth-child(2n){transform:rotate(1.1deg)}
+.task:nth-child(3n){transform:rotate(-.5deg)}
+.task:nth-child(6n+1){--fc:#c78a96}.task:nth-child(6n+2){--fc:#8aa38f}.task:nth-child(6n+3){--fc:#cfa570}
+.task:nth-child(6n+4){--fc:#a48aa4}.task:nth-child(6n+5){--fc:#7c97b0}.task:nth-child(6n){--fc:#c98568}
+.task:hover{transform:rotate(0) translateY(-5px);box-shadow:0 3px 0 rgba(91,70,54,.22),0 16px 22px rgba(91,70,54,.2)}
+.task b{display:block;font-family:var(--serif);font-style:italic;font-weight:400;font-size:24px;line-height:1.15;margin-bottom:8px}
+.task .sub{color:var(--brown);opacity:.8}
+
+/* ---- Kotak langkah (seperti sticky note) ---- */
+.flow{display:flex;flex-wrap:wrap;gap:10px 6px;align-items:center;margin:20px 0 14px}
+.step{--sc:#e8c3ca;background:var(--sc);border:0;border-radius:3px 3px 14px 3px;padding:10px 14px;min-width:130px;max-width:210px;text-align:left;
+  box-shadow:2px 3px 0 rgba(91,70,54,.2);transform:rotate(-1.5deg)}
+.step:nth-of-type(2n){transform:rotate(1.3deg)}
+.step:nth-of-type(6n+1){--sc:#e8c3ca}.step:nth-of-type(6n+2){--sc:#c4d4c7}.step:nth-of-type(6n+3){--sc:#e6cfaa}
+.step:nth-of-type(6n+4){--sc:#d3c3d3}.step:nth-of-type(6n+5){--sc:#c0d0df}.step:nth-of-type(6n){--sc:#e5bfae}
+.step small{display:block;color:var(--brown);opacity:.7;font-size:11px;font-style:italic;font-family:var(--serif)}
+.step.on{transform:rotate(0) translateY(-6px);box-shadow:3px 6px 0 rgba(91,70,54,.28);outline:2px dashed var(--brown);outline-offset:3px;font-weight:700}
+.arrow{color:var(--brown);font-size:20px}
+
+/* ---- Kertas ---- */
+.card{position:relative;background:var(--card);border:0;border-radius:6px;padding:20px 20px 16px;margin-top:6px;
+  box-shadow:0 2px 0 rgba(91,70,54,.15),0 8px 16px rgba(91,70,54,.12)}
+.card::before{content:"";position:absolute;top:-10px;left:50%;width:84px;height:20px;margin-left:-42px;background:rgba(217,161,174,.85);transform:rotate(-2.5deg);
+  box-shadow:0 1px 1px rgba(91,70,54,.15);clip-path:polygon(0 8%,4% 0,8% 10%,12% 0,100% 0,96% 50%,100% 100%,12% 100%,8% 90%,4% 100%,0 92%,3% 50%)}
+.card:nth-of-type(2n)::before{background:rgba(138,163,143,.85);transform:rotate(2deg)}
+.card:nth-of-type(3n)::before{background:rgba(207,165,112,.85);transform:rotate(-1deg)}
+summary{font-family:var(--serif);font-style:italic;font-size:18px}
+label{display:block;font-size:12px;color:var(--muted);margin:14px 0 3px;font-style:italic;font-family:var(--serif)}
+label:first-child{margin-top:0}
+input[type=text],input[type=url],textarea{width:100%;font:inherit;font-size:14px;color:var(--text);background:#fffdf7;border:1.5px solid var(--line);border-radius:10px;padding:7px 10px}
+textarea{resize:vertical;min-height:70px}
+input:focus,textarea:focus{outline:2px solid var(--pink);outline-offset:0;border-color:var(--brown)}
+textarea.note{background-color:var(--note-bg);color:var(--note-text);border-color:transparent;border-radius:4px;line-height:24px;
+  background-image:repeating-linear-gradient(transparent,transparent 23px,rgba(91,70,54,.16) 23px,rgba(91,70,54,.16) 24px);padding-top:6px;box-shadow:2px 3px 0 rgba(91,70,54,.14);transform:rotate(-.4deg)}
+.tag{display:inline-block;font-size:12px;background:var(--accent-bg);color:var(--brown);padding:1px 10px;border-radius:999px;margin:4px 4px 0 0;border:1.5px solid var(--pink)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:2px dashed var(--line)}
+.msg{font-size:13px;color:var(--brown);min-height:20px;margin-top:10px;font-weight:700}
+.foot{display:inline-block;font-size:12px;color:var(--brown);margin-top:26px;background:var(--paper);padding:8px 14px;border-radius:4px;transform:rotate(-.6deg);box-shadow:1px 2px 0 rgba(91,70,54,.15)}
+.back{margin-bottom:14px}
+.back .sub{background:var(--paper);padding:2px 10px;border-radius:999px}
+.linkrow{display:grid;grid-template-columns:1fr 1.4fr auto auto;gap:6px;margin-bottom:6px;align-items:center}
+a{color:#a8456a;font-weight:600}
+details>summary{cursor:pointer}
+@media(max-width:520px){.row2{grid-template-columns:1fr}.linkrow{grid-template-columns:1fr}h1{font-size:30px}}
+
+/* ===== Lapisan tambahan: bingkai, kertas menyembul, stiker ===== */
+body{padding:16px;background-color:#6b7a58}
+.wrap{position:relative;max-width:1040px;background-color:#efe6cf;
+  background-image:radial-gradient(rgba(91,70,54,.09) 1px,transparent 1.3px);background-size:14px 14px;
+  border:2px solid var(--brown);border-radius:8px;padding:30px 26px 60px;box-shadow:0 0 0 6px #8a9a76,0 0 0 8px var(--brown),0 14px 30px rgba(60,50,20,.3);overflow:hidden}
+.wrap>*{position:relative;z-index:1}
+.wrap::before{content:"✦";position:absolute;left:14px;top:10px;font-size:26px;color:#c4c8ce;text-shadow:0 1px 0 #8d929a,0 0 6px #fff;z-index:2}
+.wrap::after{content:"✦";position:absolute;right:20px;top:60px;font-size:38px;color:#c4c8ce;text-shadow:0 1px 0 #8d929a,0 0 6px #fff;transform:rotate(14deg);z-index:2}
+.bigscript{font-family:var(--serif);font-style:italic;font-size:clamp(60px,12vw,130px);line-height:1;color:transparent;-webkit-text-stroke:1px rgba(91,70,54,.32);text-align:center;margin-top:30px;user-select:none;pointer-events:none;white-space:nowrap}
+/* buku catatan: petunjuk */
+details#guide{background-color:#fffdf7;background-image:repeating-linear-gradient(transparent,transparent 27px,rgba(110,160,210,.28) 27px,rgba(110,160,210,.28) 28px);padding-left:58px;transform:rotate(-.4deg)}
+details#guide>summary{background:#fffdf7;display:inline-block;padding:0 8px;margin-left:-8px}
+details#guide::after{content:"";position:absolute;left:38px;top:0;bottom:0;width:2px;background:rgba(226,100,130,.5)}
+details#guide::before{width:84px;height:20px}
+details#guide>div{line-height:28px}
+details#guide .holes{position:absolute;left:12px;top:0;bottom:0;width:16px}
+/* kertas biasa: dua kartu disusun miring sedikit */
+.card{transform:rotate(.25deg)}
+.card:nth-of-type(2n){transform:rotate(-.3deg)}
+/* halaman task: folder pink di belakang kertas */
+.pf{position:relative;background:#c78a96;border-radius:8px 22px 10px 10px;padding:30px 20px 22px;margin-top:34px;box-shadow:0 3px 0 rgba(91,70,54,.25),0 12px 20px rgba(91,70,54,.16)}
+.pf::before{content:"";position:absolute;left:0;top:-20px;width:34%;height:22px;background:#c78a96;border-radius:14px 16px 0 0}
+.pf::after{content:"❀";position:absolute;right:18px;top:-22px;font-size:34px;color:#fff;text-shadow:0 1px 0 rgba(91,70,54,.4);transform:rotate(15deg)}
+.pf>.card:first-child{margin-top:0}
+/* sticky note: selotip kecil */
+.step{position:relative}
+.step::before{content:"";position:absolute;top:-8px;left:50%;width:36px;height:14px;margin-left:-18px;background:rgba(255,255,255,.65);transform:rotate(-3deg);box-shadow:0 1px 1px rgba(91,70,54,.12)}
+.step.on::before{background:rgba(217,161,174,.9)}
+.tools button.small{background:#fffdf7}
+
+/* ===== Tumpukan folder di halaman task ===== */
+.stack{margin-top:34px}
+.layer{--lc:#e8c3ca;position:relative;display:block;width:100%;text-align:left;margin-top:30px;background:var(--lc);color:var(--brown);
+  border:0;border-radius:0 18px 8px 8px;padding:14px 18px;min-height:52px;transform:none;
+  box-shadow:0 -1px 0 rgba(91,70,54,.2),0 4px 0 rgba(91,70,54,.14)}
+.layer:hover:not(.open){transform:translateY(-3px);box-shadow:0 -1px 0 rgba(91,70,54,.2),0 7px 0 rgba(91,70,54,.14)}
+.layer .ltab{position:absolute;top:-23px;padding:4px 18px;background:var(--lc);border-radius:12px 14px 0 0;font-family:var(--serif);font-style:italic;font-size:12px;color:var(--brown);white-space:nowrap;box-shadow:0 -1px 0 rgba(91,70,54,.2)}
+.layer .lname{font-family:var(--serif);font-size:18px;font-style:italic}
+.layer.open{padding:14px 18px 18px;box-shadow:0 -1px 0 rgba(91,70,54,.25),0 8px 18px rgba(91,70,54,.2)}
+.layer .closeb{position:absolute;top:12px;right:14px;background:#fffdf7}
+.layer.open .lname{display:block;padding-right:90px;font-size:20px;margin-bottom:12px}
+.layer.open .card{margin-top:0;transform:none;box-shadow:0 1px 0 rgba(91,70,54,.12);border-radius:8px}
+.layer.open .card::before{display:none}
+.layer.open .tools button.small{background:#fffdf7}
+
+.skillcard>div{border-top:0!important;margin-top:0!important;padding-top:0!important}
+
+/* ===== Tema elegan: kertas, klip, hijau-marun-bata-cokelat ===== */
+:root{
+  --bg:#2f3b2a; --card:#f3ead6; --text:#3a2a1f; --muted:#7a6850; --line:#cdbd9c; --brown:#3a2a1f;
+  --accent:#6b2c3a; --accent-bg:#ead3cf; --note-bg:#ecdcae; --note-text:#4a3a1a; --pink:#d3a9a6; --paper:#e8dcc0;
+  --font:"Avenir Next","Helvetica Neue","Segoe UI",system-ui,sans-serif;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --tex:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .25  0 0 0 0 .18  0 0 0 0 .1  .9 0 0 0 -.3'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  --felt:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .8  0 0 0 0 .85  0 0 0 0 .6  .7 0 0 0 -.2'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  --pclip:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 4 17 50'><path d='M15 24V46a6.5 6.5 0 0 1-13 0V12a5.5 5.5 0 0 1 11 0V42a2.5 2.5 0 0 1-5 0V22' fill='none' stroke='%23596068' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/><path d='M15 24V46a6.5 6.5 0 0 1-13 0V12a5.5 5.5 0 0 1 11 0V42a2.5 2.5 0 0 1-5 0V22' fill='none' stroke='%23c9ced4' stroke-width='0.9' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  --bclip:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'><defs><linearGradient id='b' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23444'/><stop offset='.35' stop-color='%23161616'/><stop offset='1' stop-color='%23050505'/></linearGradient><linearGradient id='w' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='%23b9bec3'/><stop offset='.5' stop-color='%236c7278'/><stop offset='1' stop-color='%23a4a9ae'/></linearGradient></defs><path d='M31 48C31 36 25 30 25 20C25 10 32 4 40 4C48 4 55 10 55 20C55 30 49 36 49 48' fill='none' stroke='url(%23w)' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/><path d='M35 48C35 38 31 31 31 21C31 14 35 9 40 9C45 9 49 14 49 21C49 31 45 38 45 48' fill='none' stroke='url(%23w)' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/><path d='M8 46h64l-4.5 21a4 4 0 0 1-4 3H16.5a4 4 0 0 1-4-3z' fill='url(%23b)'/><path d='M9.5 48h61' stroke='%23666' stroke-width='1.4' stroke-linecap='round'/><path d='M13 67.5h12v-3.5h30v3.5h12' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/><path d='M12 52L15 66' stroke='%23555' stroke-width='1' stroke-linecap='round'/></svg>");
+}
+body{background-color:#2f3b2a;background-image:var(--felt);background-size:180px 180px;padding:18px}
+.wrap{background-color:#ece1c8;background-image:var(--tex);background-size:240px 240px;border:1px solid #2d3523;border-radius:3px;
+  box-shadow:0 0 0 5px #4b5a3a,0 0 0 6px #232a1c,0 20px 40px rgba(0,0,0,.45)}
+.wrap::before{content:"";left:auto;right:46px;top:-6px;width:26px;height:68px;font-size:0;background:var(--pclip) center/contain no-repeat;transform:rotate(10deg);text-shadow:none;color:transparent;filter:drop-shadow(1px 2px 1px rgba(0,0,0,.3))}
+.wrap::after{content:none}
+h1{font-size:36px;color:#5a2230;background:#c9ab80;letter-spacing:.01em;box-shadow:2px 3px 0 rgba(0,0,0,.22)}
+.bar .sub{background:#f3ead6;color:#5b4636;font-family:var(--font);font-style:normal;font-size:11px;letter-spacing:.14em;text-transform:uppercase;padding:4px 12px}
+button{border:1.5px solid #3a2a1f;border-radius:3px;box-shadow:0 2px 0 #3a2a1f;font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:7px 14px;background:#f6eedb}
+button:hover{transform:translateY(-1px);box-shadow:0 3px 0 #3a2a1f}
+button:active{transform:translateY(1px);box-shadow:0 0 0 #3a2a1f}
+button.primary{background:#6b2c3a;color:#f6e9dc;border-color:#2c1119;box-shadow:0 2px 0 #2c1119}
+button.danger{color:#9c3b26;border-color:#9c3b26;box-shadow:0 2px 0 #9c3b26}
+button.small{font-size:11px;padding:4px 10px}
+/* folder */
+.task{--fc:#4d6b50;--ft:#f3ead6;color:var(--ft);background-color:var(--fc);background-image:var(--tex);border-radius:3px 12px 10px 10px;transform:rotate(-.7deg);
+  box-shadow:0 2px 0 rgba(0,0,0,.28),0 12px 20px rgba(40,30,15,.22);padding-top:46px}
+.task:nth-child(2n){transform:rotate(.6deg)}.task:nth-child(3n){transform:rotate(-.25deg)}
+.task:nth-child(6n+1){--fc:#4d6b50;--ft:#f3ead6}.task:nth-child(6n+2){--fc:#d3a9a6;--ft:#3f2523}.task:nth-child(6n+3){--fc:#9c4a32;--ft:#f6e8d8}
+.task:nth-child(6n+4){--fc:#c3a074;--ft:#3a2a1f}.task:nth-child(6n+5){--fc:#70303d;--ft:#f3e3de}.task:nth-child(6n){--fc:#7e8450;--ft:#f4efd8}
+.task::before{background-color:var(--fc);background-image:var(--tex);border-radius:8px 10px 0 0}
+.task::after{content:"";display:block;position:absolute;left:auto;right:18px;top:-24px;width:30px;height:38px;height:40px;border-radius:0;background:var(--bclip) center/contain no-repeat;filter:drop-shadow(1px 2px 1px rgba(0,0,0,.35))}
+.task:nth-child(2n)::after{background-image:var(--pclip);width:16px;height:46px;right:30px;top:-26px;transform:rotate(8deg)}
+.task:nth-child(3n)::after{display:none}
+.task b{display:inline-block;font-style:normal;font-family:var(--serif);font-size:20px;letter-spacing:.01em;color:#3a2a1f;background:#f1e7d0;background-image:var(--tex);padding:5px 12px;margin:0 0 10px -4px;transform:rotate(-1.2deg);box-shadow:1px 2px 0 rgba(0,0,0,.2)}
+.task .sub{color:var(--ft);opacity:.9;font-size:12px;letter-spacing:.03em}
+/* langkah */
+.layer{--lt:#f3ead6;color:var(--lt);background-image:var(--tex);background-color:var(--lc);border-radius:0 12px 5px 5px}
+.layer .ltab{background-color:var(--lc);background-image:var(--tex);color:var(--lt);font-style:normal;font-family:var(--font);font-size:10px;letter-spacing:.14em;text-transform:uppercase;padding:5px 16px;border-radius:8px 10px 0 0}
+.layer .lname{font-style:normal;letter-spacing:.01em}
+.layer:nth-of-type(6n+1){--lc:#4d6b50}.layer:nth-of-type(6n+2){--lc:#d3a9a6;--lt:#3f2523}.layer:nth-of-type(6n+3){--lc:#9c4a32}
+.layer:nth-of-type(6n+4){--lc:#c3a074;--lt:#3a2a1f}.layer:nth-of-type(6n+5){--lc:#70303d}.layer:nth-of-type(6n){--lc:#7e8450}
+.layer.open .card{background:#f3ead6}
+/* kertas dan kotak */
+.card{background-color:#f3ead6;background-image:var(--tex);border-radius:2px;box-shadow:0 1px 0 rgba(0,0,0,.18),0 10px 18px rgba(40,30,15,.16)}
+.card::before{background:rgba(201,160,160,.72);width:78px;height:19px;margin-left:-39px}
+.card:nth-of-type(2n)::before{background:rgba(110,130,90,.62)}
+.card:nth-of-type(3n)::before{background:rgba(170,90,62,.55)}
+.skillcard::after,.ticketcard::after{content:"";position:absolute;right:26px;top:-22px;width:20px;height:56px;background:var(--pclip) center/contain no-repeat;transform:rotate(7deg);filter:drop-shadow(1px 2px 1px rgba(0,0,0,.3))}
+details#guide::after{background:rgba(156,59,38,.45)}
+details#guide{background-color:#f6efdc}
+summary,label{font-style:normal}
+summary{font-size:17px;letter-spacing:.02em}
+label{font-family:var(--font);font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:#7a6850;margin:16px 0 4px}
+input[type=text],input[type=url],textarea{background:#faf4e4;border:1px solid #cdbd9c;border-radius:2px}
+input:focus,textarea:focus{outline:2px solid #6b2c3a;border-color:#6b2c3a}
+textarea.note{background-color:#ecdcae;color:#4a3a1a;border-radius:1px}
+.tag{border-radius:2px;background:#ead3cf;border:1px solid #b9777a;color:#5a2230}
+.tools{border-top:1px dashed #b9a67f}
+.foot{background:#c9ab80;color:#3a2a1f;border-radius:1px;letter-spacing:.02em}
+.back .sub{background:#f3ead6;border-radius:2px}
+a{color:#7c2a3a}
+.bigscript{-webkit-text-stroke:1px rgba(107,44,58,.3)}
+.msg{color:#3a2a1f}
+
+.task{text-transform:none;letter-spacing:0}
+.task b{text-transform:uppercase;letter-spacing:.06em;font-size:16px}
+.task .sub{text-transform:none}
+.task::after{width:44px;height:44px;right:14px;top:-30px}
+.task:nth-child(2n)::after{width:16px;height:46px}
+
+.stack>.layer:nth-child(6n+1){--lc:#4d6b50!important;--lt:#f3ead6}
+.stack>.layer:nth-child(6n+2){--lc:#d3a9a6!important;--lt:#3f2523}
+.stack>.layer:nth-child(6n+3){--lc:#9c4a32!important;--lt:#f6e8d8}
+.stack>.layer:nth-child(6n+4){--lc:#c3a074!important;--lt:#3a2a1f}
+.stack>.layer:nth-child(6n+5){--lc:#70303d!important;--lt:#f3e3de}
+.stack>.layer:nth-child(6n){--lc:#7e8450!important;--lt:#f4efd8}
+.layer .lname{text-transform:none}
+.layer{text-transform:none;letter-spacing:0}
+.layer .ltab{text-transform:uppercase}
+.layer.open .card{color:#3a2a1f}
+
+/* ===== Palet B: tanah hangat ===== */
+:root{
+  --felt:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .9  0 0 0 0 .75  0 0 0 0 .55  .7 0 0 0 -.22'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  --accent:#5a2a2e; --accent-bg:#ecd5cc; --note-bg:#e8d4a2; --note-text:#4a3418; --paper:#dccaa6; --card:#f1e5cc;
+}
+body{background-color:#3a2a22}
+.wrap{background-color:#e6d8bd;border-color:#241812;box-shadow:0 0 0 5px #5a4030,0 0 0 6px #1c120d,0 20px 40px rgba(0,0,0,.5)}
+h1{color:#fbefe0;background:#b8734d;box-shadow:2px 3px 0 rgba(0,0,0,.28)}
+button.primary{background:#5a2a2e;color:#f1ddd6;border-color:#240f12;box-shadow:0 2px 0 #240f12}
+button.danger{color:#8a3a26;border-color:#8a3a26;box-shadow:0 2px 0 #8a3a26}
+.task:nth-child(6n+1){--fc:#5a2a2e;--ft:#f1ddd6}.task:nth-child(6n+2){--fc:#8a4b32;--ft:#f6e6d4}.task:nth-child(6n+3){--fc:#5f6a3c;--ft:#f1ecd2}
+.task:nth-child(6n+4){--fc:#b98a5a;--ft:#2f2117}.task:nth-child(6n+5){--fc:#c28f86;--ft:#3a1f1c}.task:nth-child(6n){--fc:#3d4f3a;--ft:#eee6cf}
+.stack>.layer:nth-child(6n+1){--lc:#5a2a2e!important;--lt:#f1ddd6}
+.stack>.layer:nth-child(6n+2){--lc:#8a4b32!important;--lt:#f6e6d4}
+.stack>.layer:nth-child(6n+3){--lc:#5f6a3c!important;--lt:#f1ecd2}
+.stack>.layer:nth-child(6n+4){--lc:#b98a5a!important;--lt:#2f2117}
+.stack>.layer:nth-child(6n+5){--lc:#c28f86!important;--lt:#3a1f1c}
+.stack>.layer:nth-child(6n){--lc:#3d4f3a!important;--lt:#eee6cf}
+.card{background-color:#f1e5cc}
+.layer.open .card{background-color:#f1e5cc}
+.card::before{background:rgba(194,143,134,.75)}
+.card:nth-of-type(2n)::before{background:rgba(95,106,60,.6)}
+.card:nth-of-type(3n)::before{background:rgba(138,75,50,.55)}
+details#guide{background-color:#f3e9d2}
+details#guide::after{background:rgba(138,58,38,.5)}
+textarea.note{background-color:#e8d4a2;color:#4a3418}
+.tag{background:#ecd5cc;border-color:#a9645a;color:#5a2a2e}
+.foot{background:#b98a5a;color:#2f2117}
+.task b,.bar .sub{background-color:#f1e5cc}
+a{color:#7a2d36}
+.bigscript{-webkit-text-stroke:1px rgba(90,42,46,.32)}
+input:focus,textarea:focus{outline-color:#5a2a2e;border-color:#5a2a2e}
+.tools{border-top-color:#b79d73}
+
+/* ===== Palet C: sage dan rosewood ===== */
+:root{
+  --felt:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .8  0 0 0 0 .85  0 0 0 0 .7  .7 0 0 0 -.22'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  --accent:#6e3a44; --accent-bg:#f0dcda; --note-bg:#ead9ad; --note-text:#4a3a1c; --paper:#e2d8c0; --card:#f6eedd;
+}
+body{background-color:#46513f}
+.wrap{background-color:#efe6d4;border-color:#2b3326;box-shadow:0 0 0 5px #66745a,0 0 0 6px #272e22,0 20px 40px rgba(0,0,0,.42)}
+h1{color:#4a2530;background:#cda3a0;box-shadow:2px 3px 0 rgba(0,0,0,.24)}
+button.primary{background:#6e3a44;color:#f2e2de;border-color:#2e1519;box-shadow:0 2px 0 #2e1519}
+button.danger{color:#a2472f;border-color:#a2472f;box-shadow:0 2px 0 #a2472f}
+.task:nth-child(6n+1){--fc:#8a9a7b;--ft:#202b1c}.task:nth-child(6n+2){--fc:#cda3a0;--ft:#3d2226}.task:nth-child(6n+3){--fc:#6e3a44;--ft:#f2e2de}
+.task:nth-child(6n+4){--fc:#a8855f;--ft:#2c2015}.task:nth-child(6n+5){--fc:#b55d46;--ft:#fbeadc}.task:nth-child(6n){--fc:#556b4f;--ft:#eef0dc}
+.stack>.layer:nth-child(6n+1){--lc:#8a9a7b!important;--lt:#202b1c}
+.stack>.layer:nth-child(6n+2){--lc:#cda3a0!important;--lt:#3d2226}
+.stack>.layer:nth-child(6n+3){--lc:#6e3a44!important;--lt:#f2e2de}
+.stack>.layer:nth-child(6n+4){--lc:#a8855f!important;--lt:#2c2015}
+.stack>.layer:nth-child(6n+5){--lc:#b55d46!important;--lt:#fbeadc}
+.stack>.layer:nth-child(6n){--lc:#556b4f!important;--lt:#eef0dc}
+.card,.layer.open .card{background-color:#f6eedd}
+.card::before{background:rgba(205,163,160,.78)}
+.card:nth-of-type(2n)::before{background:rgba(138,154,123,.68)}
+.card:nth-of-type(3n)::before{background:rgba(181,93,70,.5)}
+details#guide{background-color:#f8f1e0}
+details#guide::after{background:rgba(110,58,68,.45)}
+textarea.note{background-color:#ead9ad;color:#4a3a1c}
+.tag{background:#f0dcda;border-color:#b57b80;color:#6e3a44}
+.foot{background:#a8855f;color:#2c2015}
+.task b,.bar .sub{background-color:#f6eedd}
+a{color:#7a3340}
+.bigscript{-webkit-text-stroke:1px rgba(110,58,68,.3)}
+input:focus,textarea:focus{outline-color:#6e3a44;border-color:#6e3a44}
+.tools{border-top-color:#bfae8c}
+
+/* ===== Jam dan tanggal ===== */
+.rside{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.clock{display:inline-flex;flex-direction:column;align-items:center;position:relative;background-color:#f6eedd;background-image:var(--tex);color:#3a2a1f;padding:7px 18px 6px;transform:rotate(1.2deg);box-shadow:1px 2px 0 rgba(0,0,0,.22),0 8px 14px rgba(40,30,15,.14);border-radius:1px}
+.clock::before{content:"";position:absolute;top:-8px;left:50%;width:52px;height:15px;margin-left:-26px;background:rgba(205,163,160,.75);transform:rotate(-3deg);box-shadow:0 1px 1px rgba(0,0,0,.12)}
+.clock .cd{font-family:var(--font);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#7a6850}
+.clock .ct{font-family:var(--serif);font-size:26px;line-height:1.1;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.back .clock{float:right}
+.back::after{content:"";display:block;clear:both}
+@media(max-width:520px){.rside{align-items:flex-start}.back .clock{float:none;margin-top:12px}}
+
+/* ===== Jam di pojok kanan atas ===== */
+.wrap>.bar,.wrap>.back{position:static}
+.clock{position:absolute;top:44px;right:28px;z-index:3;float:none}
+.clock::before{display:none}
+.back .clock{float:none}
+@media(max-width:860px){.clock{position:static;float:none;margin:0 0 14px auto;align-self:flex-end}.back .clock{float:right;margin:0 0 10px 10px}.rside{align-items:flex-start}}
+
+@media(min-width:861px){.clock{top:30px}.rside{padding-top:66px}.wrap>.back{min-height:70px}}
+
+@media(max-width:860px){.back .clock{margin-right:70px}.rside .clock{margin-right:70px}}
+
+/* ===== Header halaman depan: judul dan tombol di kiri, jam di kanan atas ===== */
+.hl .btns{margin-top:18px}
+@media(min-width:861px){.rside{padding-top:0}.clock{top:30px}}
+@media(max-width:860px){.bar{flex-direction:column-reverse;align-items:stretch}.bar>.clock{align-self:flex-end;margin:0 70px 12px 0}}
+
+/* ===== Tulisan besar tipis dipindah ke atas ===== */
+.bigscript{font-size:clamp(46px,7vw,84px);margin:2px 0 14px;text-align:left;padding-left:4px}
+@media(max-width:860px){.bigscript{text-align:center;padding-left:0;margin-top:14px}}
+
+/* ===== Tulisan besar di bawah jam, ukuran penuh ===== */
+.bigscript{font-size:clamp(60px,12vw,130px);margin:4px 0 22px;text-align:center;padding-left:0}
+
+/* ===== Judul besar tipis jadi judul utama (label pink dihapus) ===== */
+.hl .bigscript{font-size:clamp(56px,10vw,112px);text-align:left;margin:0 0 6px;padding-left:0;line-height:1.05}
+.hl .sub{margin:0 0 0 4px}
+.hl .btns{margin-top:16px}
+@media(max-width:860px){.hl .bigscript{text-align:left;margin-top:0}}
+
+/* ===== Tombol buka-tutup di How to use ===== */
+details#guide>summary{list-style:none}
+details#guide>summary::-webkit-details-marker{display:none}
+.gtog{position:absolute;right:16px;top:12px;display:inline-block;font-family:var(--font);font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-style:normal;font-weight:400;
+  background:#f6eedd;color:#3a2a1f;border:1.5px solid #3a2a1f;border-radius:3px;box-shadow:0 2px 0 #3a2a1f;padding:3px 12px;cursor:pointer}
+.gtog::before{content:"▼  Open"}
+details[open]>summary .gtog::before{content:"▲  Close"}
+details#guide>summary:hover .gtog{transform:translateY(-1px);box-shadow:0 3px 0 #3a2a1f}
+
+/* ===== Jam dijepit paper clip sendiri, tidak menutup teks ===== */
+.wrap:has(.bar>.clock)::before{display:none}
+.bar>.clock{position:absolute;padding-top:24px}
+.bar>.clock::after{content:"";position:absolute;right:22px;top:-26px;width:20px;height:54px;background:var(--pclip) center/contain no-repeat;transform:rotate(8deg);filter:drop-shadow(1px 2px 1px rgba(0,0,0,.3));pointer-events:none}
+@media(min-width:861px){.bar>.clock{top:42px}}
+@media(max-width:860px){.bar>.clock{position:relative;margin-top:26px}}
+
+/* ===== Jam lebih ke atas, rapat ke tepi ===== */
+@media(min-width:861px){.bar>.clock{top:26px;right:34px}}
+@media(max-width:860px){.bar>.clock{margin-top:8px;margin-bottom:6px}}
+
+@media(max-width:860px){.bar>.clock{margin-bottom:30px}}
+
+@media(min-width:861px){.bar>.clock{top:14px;right:30px}.bar>.clock::after{top:-22px}}
+
+/* ===== Kembali ke posisi jam awal, tanpa klip sendiri ===== */
+.wrap:has(.bar>.clock)::before{display:block;right:6px}
+.bar>.clock::after{display:none}
+.bar>.clock{padding-top:7px}
+@media(min-width:861px){.bar>.clock{position:absolute;top:30px;right:28px;margin:0}}
+@media(max-width:860px){.bar>.clock{position:static;align-self:flex-end;margin:0 70px 12px 0}}
+
+/* ===== Judul besar sampai pojok kanan ===== */
+.hl .bigscript{font-size:clamp(60px,14.5vw,184px);line-height:1;white-space:nowrap;margin-bottom:0}
+.hl{min-width:0}
+
+.hl .bigscript{text-align:center;padding-left:0}
+@media(max-width:860px){.hl .bigscript{text-align:center}}
+
+.hl{flex:1 1 100%;width:100%}
+
+.hl{text-align:center}
+.hl .sub{margin:0}
+.hl .btns{justify-content:center}
+
+.hl .bigscript{line-height:1.25;padding-bottom:.12em;margin-bottom:4px}
+
+.btns.toolbar{justify-content:center;margin:6px 0 20px}
+
+/* ===== Lapisan kertas di belakang kumpulan folder ===== */
+.folders{position:relative;isolation:isolate;padding:44px 30px 36px;margin:26px 0 18px}
+.folders::before,.folders::after{content:"";position:absolute;z-index:-1;pointer-events:none;background-image:var(--tex);box-shadow:0 6px 14px rgba(40,30,20,.22),0 1px 0 rgba(0,0,0,.12)}
+.folders::before{inset:-6px -2px -14px -2px;background-color:#b89a94;transform:rotate(-1.1deg);border-radius:3px}
+.folders::after{inset:2px 6px -4px 6px;background-color:#e2d4b6;transform:rotate(.7deg);border-radius:3px}
+@media(max-width:520px){.folders{padding:34px 14px 26px}}
+
+/* ===== Tagline lebih dekat ke judul ===== */
+.hl .bigscript{margin-bottom:-.15em;position:relative;z-index:0}
+.hl .sub{position:relative;z-index:1}
+
+/* ===== Selotip pink dihapus, hanya selotip hijau yang tersisa ===== */
+.card::before{display:none}
+.card:nth-of-type(2n)::before{display:block}
+.card:nth-of-type(3n)::before{display:none}
+
+.folders>.btns.toolbar{grid-column:1/-1;order:-1;margin:0 0 14px;justify-content:center}
+
+/* ===== Binder clip lebih besar ===== */
+.task::after{width:68px;height:68px;top:-46px;right:6px}
+
+/* ===== Binder clip hitam dihapus ===== */
+.task:not(:nth-child(2n))::after{display:none}
+
+/* ===== Paper clip selang-seling: kanan di 2 dan 4, kiri di 3 dan 6 ===== */
+.task:nth-child(3)::after,.task:nth-child(6)::after{display:block;background-image:var(--pclip);width:16px;height:46px;right:auto;left:30px;top:-26px;transform:rotate(-8deg)}
+
+/* ===== Judul turun di bawah jam supaya tidak bertumpuk ===== */
+@media(min-width:861px){.hl{padding-top:86px}.bar>.clock{top:26px}}
+
+/* ===== Folder pop up saat kursor diarahkan ===== */
+.folders .task{transition:transform .38s cubic-bezier(.34,1.56,.64,1),box-shadow .3s ease,filter .3s ease;will-change:transform;cursor:pointer}
+.folders .task:hover,.folders .task:focus-visible{transform:translateY(-16px) scale(1.06) rotate(-1.4deg);z-index:6;box-shadow:0 4px 0 rgba(60,40,25,.28),0 26px 30px rgba(40,25,15,.36);filter:brightness(1.05) saturate(1.05)}
+.folders .task:nth-child(even):hover,.folders .task:nth-child(even):focus-visible{transform:translateY(-16px) scale(1.06) rotate(1.4deg)}
+.folders .task:active{transform:translateY(-8px) scale(1.02);transition-duration:.12s}
+.folders .task:hover::after,.folders .task:focus-visible::after{filter:drop-shadow(2px 6px 3px rgba(0,0,0,.38))}
+@media(prefers-reduced-motion:reduce){.folders .task{transition:none}.folders .task:hover,.folders .task:focus-visible{transform:none}}
+
+/* ===== Judul Work Journal pop up saat kursor di atasnya ===== */
+.hl .bigscript{pointer-events:auto;width:fit-content;margin-left:auto;margin-right:auto;cursor:default;transition:transform .4s cubic-bezier(.34,1.56,.64,1),color .3s ease,-webkit-text-stroke-color .3s ease,text-shadow .3s ease;will-change:transform}
+.hl .bigscript:hover{color:#8a3d4c;-webkit-text-stroke-color:#5a2230;transform:translateY(-7px) scale(1.035) rotate(-1deg);text-shadow:0 3px 0 rgba(60,25,35,.25),0 16px 22px rgba(60,25,35,.28)}
+@media(prefers-reduced-motion:reduce){.hl .bigscript{transition:none}.hl .bigscript:hover{transform:none}}
+
+/* ===== Jam pop up saat kursor di atasnya ===== */
+.clock{transition:transform .4s cubic-bezier(.34,1.56,.64,1),box-shadow .3s ease,background-color .3s ease;will-change:transform;cursor:default}
+.clock:hover{transform:translateY(-6px) scale(1.1) rotate(-1.2deg);z-index:6;background-color:#fff7e3;box-shadow:1px 3px 0 rgba(0,0,0,.24),0 18px 24px rgba(40,30,20,.32)}
+@media(prefers-reduced-motion:reduce){.clock{transition:none}.clock:hover{transform:none}}
+
+/* ===== Tagline dan tombol pop up saat kursor di atasnya ===== */
+.hl .sub,.btns.toolbar button{transition:transform .38s cubic-bezier(.34,1.56,.64,1),box-shadow .3s ease,background-color .3s ease;will-change:transform;cursor:pointer}
+.hl .sub:hover{transform:translateY(-5px) scale(1.12) rotate(-1.5deg);background-color:#fff7e3;box-shadow:0 2px 0 rgba(60,40,25,.25),0 12px 16px rgba(40,30,20,.28)}
+.btns.toolbar button:hover,.btns.toolbar button:focus-visible{transform:translateY(-5px) scale(1.1) rotate(-1deg);box-shadow:0 4px 0 #3a2a1f,0 14px 18px rgba(40,30,20,.32)}
+.btns.toolbar button:nth-child(even):hover{transform:translateY(-5px) scale(1.1) rotate(1deg)}
+.btns.toolbar button:active{transform:translateY(-1px) scale(1.03);transition-duration:.1s}
+@media(prefers-reduced-motion:reduce){.hl .sub,.btns.toolbar button{transition:none}.hl .sub:hover,.btns.toolbar button:hover{transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<!-- ============================================================
+     BAGIAN 2: FUNGSI
+     Data tersimpan di browser (localStorage) dan bisa diekspor
+     ke file cadangan (.json).
+     ============================================================ -->
+<script>
+var KEY = 'work-journal-v1';
+var state = { tasks: [] };
+var cur = null;      // id task yang sedang dibuka (null = halaman daftar)
+var sel = 0;         // langkah yang sedang dipilih
+var msg = '';
+var app = document.getElementById('app');
+
+/* ---------- Data contoh (dummy) untuk pertama kali dibuka ---------- */
+function demoData() {
+  return normalize({ tasks: [
+    { id: uid(), name: 'Product Publishing', cat: 'Contoh', upd: today(), skill: { n: 'nama-skill-contoh', u: '' }, ticketContent: '', ticketWebops: '', steps: [
+      { t: 'Prepare product data', d: 'Kumpulkan data produk dari tim dan isi template input. Contoh ini hanya data fiktif untuk tampilan.', tim: 'Tim Konten', links: [{ n: 'Template input (contoh)', u: 'https://example.com/template-contoh' }], note: 'Pastikan semua kolom wajib terisi sebelum lanjut.' },
+      { t: 'Create catalog file', d: 'Susun katalog dari template input. Cek ulang nama dan kode agar sama dengan data awal.', tim: 'Tim Konten', links: [{ n: 'Template katalog (contoh)', u: 'https://example.com/template-contoh' }, { n: 'Referensi kategori (contoh)', u: 'https://example.com/template-contoh' }], note: 'Isi katalog tidak boleh berbeda dari data awal.' },
+      { t: 'Set price and stock', d: 'Isi harga dan stok dari data yang sudah disetujui, lalu periksa angkanya sekali lagi.', tim: 'Tim Operasional', links: [{ n: 'Template harga (contoh)', u: 'https://example.com/template-contoh' }], note: 'Periksa angka dengan teliti sebelum dikirim.' },
+      { t: 'Request publication', d: 'Kirim semua file ke tim terkait lewat tiket dan tunggu konfirmasi.', tim: 'Tim Operasional', links: [{ n: 'Template request (contoh)', u: 'https://example.com/template-contoh' }], note: 'Request ke tim terkait lewat tiket.' }
+    ] },
+    { id: uid(), name: 'Monthly Sales Recap', cat: '', upd: today(), skill: { n: '', u: '' }, steps: [newStep(), newStep(), newStep()] },
+    { id: uid(), name: 'Price Benchmarking', cat: '', upd: today(), skill: { n: '', u: '' }, steps: [newStep(), newStep(), newStep()] },
+    { id: uid(), name: 'Inventory Monitoring', cat: '', upd: today(), skill: { n: '', u: '' }, steps: [newStep(), newStep(), newStep()] },
+    { id: uid(), name: 'Weekly Sales Order', cat: '', upd: today(), skill: { n: '', u: '' }, steps: [newStep(), newStep(), newStep()] },
+    { id: uid(), name: 'KPI Tracker', cat: '', upd: today(), skill: { n: '', u: '' }, steps: [newStep(), newStep(), newStep()] }
+  ]});
+}
+function newStep() { return { t: 'New step', d: '', tim: '', links: [], note: '' }; }
+/* Data lama (satu nama dan satu tautan per langkah) diubah jadi daftar tautan */
+function normalize(st) {
+  (st.tasks || []).forEach(function (t) {
+    if (!t.skill) t.skill = { n: '', u: '' };
+    if (typeof t.ticketContent !== 'string') t.ticketContent = (typeof t.ticket === 'string' ? t.ticket : '');
+    if (typeof t.ticketWebops !== 'string') t.ticketWebops = '';
+    delete t.ticket;
+    (t.steps || []).forEach(function (s) {
+      if (!Array.isArray(s.links)) { s.links = (s.ln || s.url) ? [{ n: s.ln || '', u: s.url || '' }] : []; }
+      delete s.ln; delete s.url;
+    });
+  });
+  return st;
+}
+
+/* ---------- Alat bantu ---------- */
+function uid() { return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function stamp() { var d = new Date(); return today() + '_' + pad(d.getHours()) + '.' + pad(d.getMinutes()); }
+function showDate(iso) {
+  var p = (iso || '').split('-');
+  if (p.length !== 3) return iso || '';
+  var bln = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  return +p[2] + ' ' + bln[+p[1] - 1] + ' ' + p[0];
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : ''; }
+function getTask() { return state.tasks.filter(function (t) { return t.id === cur; })[0]; }
+
+/* ---------- Simpan dan muat ---------- */
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch (e) { msg = 'Gagal menyimpan di browser. Gunakan Export backup supaya data aman.'; }
+  if (fsState !== 'on') setDirty(true);
+  writeFile();
+}
+
+/* ---------- Petunjuk penggunaan (bisa diubah pembuat, ikut tersimpan di file cadangan) ---------- */
+var DEFAULT_GUIDE =
+  'Selamat datang di Work journal.\n\n' +
+  '1. Pilih satu task di daftar untuk melihat langkah-langkahnya.\n' +
+  '2. Klik kotak langkah untuk melihat penjelasan, tim yang terlibat, template, dan catatan pribadi.\n' +
+  '3. Pasang skill task ini di Claude Anda (lihat kotak "Claude skill for this task" di bagian atas tiap task). Setelah itu buka Claude, lampirkan template dari tautan di langkah yang dikerjakan, dan minta Claude mengisinya.\n' +
+  '4. Untuk mendapat flow terbaru dari pembuat: ambil file cadangan (.json) terbaru dari folder tim, lalu klik "Import backup". Pilih file dengan tanggal dan jam paling baru. Impor menggantikan semua data di browser Anda.\n' +
+  '5. Setelah Anda mengubah sesuatu, klik "Export backup" dan unggah filenya ke folder tim.';
+var GKEY = 'work-journal-guide-closed';
+var guideOpen = true, editGuide = false;
+try { guideOpen = localStorage.getItem(GKEY) !== '1'; } catch (e) {}
+function guideBox() {
+  var g = state.guide || DEFAULT_GUIDE;
+  var h = '<details id="guide" class="card" style="margin-bottom:12px"' + (guideOpen ? ' open' : '') + '><summary style="cursor:pointer;font-weight:600">How to use<span class="gtog" aria-hidden="true"></span></summary>';
+  if (editGuide) {
+    h += '<textarea data-g="1" style="margin-top:8px;min-height:180px">' + esc(g) + '</textarea>' +
+      '<div class="tools" style="border:0;padding:0"><button class="primary small" data-act="guidesave">Done</button>' +
+      '<button class="small" data-act="guidereset">Restore default text</button></div>';
+  } else {
+    h += '<div style="white-space:pre-wrap;margin-top:8px;font-size:14px">' + esc(g) + '</div>' +
+      '<div class="tools" style="border:0;padding:0"><button class="small" data-act="guideedit">Edit guide</button></div>';
+  }
+  return h + '</details>';
+}
+
+/* ---------- Pengingat: perubahan belum diekspor ---------- */
+var DKEY = 'work-journal-dirty';
+var dirty = false;
+try { dirty = localStorage.getItem(DKEY) === '1'; } catch (e) {}
+function setDirty(v) {
+  dirty = v;
+  try { localStorage.setItem(DKEY, v ? '1' : '0'); } catch (e) {}
+  updDirty();
+}
+function dirtyBox() {
+  if (!dirty || fsState === 'on') return '';
+  return '<div class="card" style="margin-bottom:12px;background:var(--note-bg);border-color:transparent;color:var(--note-text)">' +
+    '<b>Changes not exported yet.</b> Your teammates cannot see your latest changes. ' +
+    '<button class="small" data-act="export" style="margin-left:6px">Export backup now</button></div>';
+}
+function updDirty() { var d = document.getElementById('dirty'); if (d) d.innerHTML = dirtyBox(); }
+window.addEventListener('beforeunload', function (e) {
+  if (dirty && fsState !== 'on') { e.preventDefault(); e.returnValue = ''; }
+});
+
+/* ---------- Sambungan ke file (mis. di folder SharePoint atau Google Drive yang disinkronkan) ----------
+   Hanya jalan di Chrome/Edge. File dipilih sekali, setelah itu setiap
+   perubahan otomatis tersimpan ke file tersebut. */
+var fsOK = !!(window.showOpenFilePicker && window.showSaveFilePicker && window.indexedDB);
+var fh = null;          // handle file yang tersambung
+var fsState = 'off';    // off | need-permission | on
+var wt = null;
+var FTYPES = [{ description: 'Cadangan Work journal', accept: { 'application/json': ['.json'] } }];
+
+function idb() {
+  return new Promise(function (res, rej) {
+    var r = indexedDB.open('wj-handle', 1);
+    r.onupgradeneeded = function () { r.result.createObjectStore('h'); };
+    r.onsuccess = function () { res(r.result); };
+    r.onerror = function () { rej(r.error); };
+  });
+}
+function idbDo(mode, fn) {
+  return idb().then(function (db) {
+    return new Promise(function (res, rej) {
+      var tx = db.transaction('h', mode), req = fn(tx.objectStore('h'));
+      tx.oncomplete = function () { res(req.result); };
+      tx.onerror = function () { rej(tx.error); };
+    });
+  });
+}
+function writeFile() {
+  if (fsState !== 'on' || !fh) return;
+  clearTimeout(wt);
+  wt = setTimeout(function () {
+    fh.createWritable()
+      .then(function (w) { return w.write(JSON.stringify(state, null, 2)).then(function () { return w.close(); }); })
+      .then(function () { var s = document.getElementById('fsline'); if (s) s.textContent = '✓ Tersimpan ke file ' + fh.name + ' pukul ' + new Date().toTimeString().slice(0, 5); })
+      .catch(function () { fsState = 'need-permission'; msg = 'Tidak bisa menulis ke file. Izinkan akses lagi.'; draw(); });
+  }, 500);
+}
+function parseBackup(text) {
+  var data = JSON.parse(text);
+  if (!data || !Array.isArray(data.tasks)) throw new Error('format');
+  return normalize(data);
+}
+function pullFromFile() {
+  return fh.getFile().then(function (f) { return f.text(); }).then(function (text) {
+    if (!text.trim()) { fsState = 'on'; writeFile(); msg = 'File masih kosong, diisi dengan data saat ini.'; return; }
+    state = parseBackup(text); fsState = 'on';
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    msg = 'Data dimuat dari file ' + fh.name + '.';
+  }).catch(function () {
+    fsState = 'off'; fh = null; msg = 'File tidak bisa dibaca atau bukan file Work journal. Hubungkan ulang.';
+  }).then(function () { if (cur && !getTask()) cur = null; draw(); });
+}
+function fsConnect(existing) {
+  var p = existing ? window.showOpenFilePicker({ types: FTYPES }).then(function (a) { return a[0]; })
+                   : window.showSaveFilePicker({ suggestedName: 'work-journal.json', types: FTYPES });
+  p.then(function (h) {
+    if (existing && !confirm('Isi file "' + h.name + '" akan MENGGANTIKAN data di browser ini. Lanjutkan?')) return;
+    fh = h; fsState = 'on';
+    return idbDo('readwrite', function (s) { return s.put(h, 'fh'); }).then(function () {
+      if (existing) return pullFromFile();
+      writeFile(); msg = 'File ' + h.name + ' dibuat. Setiap perubahan akan tersimpan otomatis ke sana.'; draw();
+    });
+  }).catch(function (e) { if (e && e.name !== 'AbortError') { msg = 'Gagal menyambungkan file.'; draw(); } });
+}
+function fsResume() {
+  fh.requestPermission({ mode: 'readwrite' }).then(function (p) {
+    if (p === 'granted') return pullFromFile();
+    msg = 'Akses tidak diizinkan. Data tetap tersimpan di browser ini.'; draw();
+  });
+}
+function fsDisconnect() {
+  fh = null; fsState = 'off';
+  idbDo('readwrite', function (s) { return s.delete('fh'); }).catch(function () {});
+  msg = 'Sambungan file diputus. Data tetap ada di browser ini.'; draw();
+}
+function fsInit() {
+  if (!fsOK) return;
+  idbDo('readonly', function (s) { return s.get('fh'); }).then(function (h) {
+    if (!h) return;
+    fh = h;
+    return h.queryPermission({ mode: 'readwrite' }).then(function (p) {
+      if (p === 'granted') return pullFromFile();
+      fsState = 'need-permission'; draw();
+    });
+  }).catch(function () {});
+}
+function fsBox() {
+  if (!fsOK) return '<div class="card sub" style="margin-bottom:12px">Auto-save to a file is only available in Google Chrome or Edge. In this browser, use Export and Import backup.</div>';
+  if (fsState === 'on') return '<div class="card" style="margin-bottom:12px"><span id="fsline" style="color:var(--ok)">✓ Tersambung ke file <b>' + esc(fh.name) + '</b>. Setiap perubahan tersimpan otomatis.</span> <button class="small" data-act="fsoff" style="margin-left:6px">Disconnect</button></div>';
+  if (fsState === 'need-permission') return '<div class="card" style="margin-bottom:12px">Sambungan ke file <b>' + esc(fh.name) + '</b> perlu diizinkan lagi oleh Chrome (ini normal setiap membuka halaman). <div class="tools" style="border:0;margin-top:8px;padding:0"><button class="primary small" data-act="fsresume">Resume and load latest data</button><button class="small" data-act="fsoff">Disconnect</button></div></div>';
+  return '<div class="card" style="margin-bottom:12px"><b>Simpan otomatis ke folder SharePoint atau Google Drive (opsional)</b><div class="sub" style="margin:2px 0 8px">Hanya jika folder tim sudah disinkronkan ke laptop, yaitu SharePoint lewat aplikasi OneDrive, atau Google Drive lewat aplikasi Google Drive untuk desktop. Pilih file di folder itu sekali saja, setelah itu tidak perlu ekspor manual.</div><div class="btns"><button class="primary small" data-act="fsnew">Create new file</button><button class="small" data-act="fsopen">Choose existing file</button></div></div>';
+}
+function load() {
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (raw) { state = normalize(JSON.parse(raw)); return; }
+  } catch (e) {}
+  state = demoData();
+  save();
+  setDirty(false);
+}
+function touch(t) { t.upd = today(); save(); }
+
+/* ---------- Cadangan ---------- */
+function exportBackup() {
+  var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'work-journal_' + stamp() + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setDirty(false);
+  msg = 'File cadangan terunduh: ' + a.download + '. Unggah ke SharePoint atau Google Drive tim.';
+  draw();
+}
+function importBackup(file) {
+  if (!file) return;
+  var r = new FileReader();
+  r.onload = function () {
+    try {
+      var data = JSON.parse(r.result);
+      if (!data || !Array.isArray(data.tasks)) throw new Error('format');
+      if (!confirm('Mengimpor akan MENGGANTI semua task di browser ini dengan isi file (' + data.tasks.length + ' task). Lanjutkan?')) return;
+      state = normalize(data); cur = null; save(); setDirty(false);
+      msg = 'Cadangan berhasil dimuat (' + data.tasks.length + ' task).';
+    } catch (e) { msg = 'File tidak bisa dibaca. Pastikan ini file cadangan Work journal (.json).'; }
+    draw();
+  };
+  r.readAsText(file);
+}
+
+/* ---------- Prompt untuk Claude ---------- */
+function buildPrompt(t, s, i) {
+  var ls = (s.links || []).filter(function (l) { return l.n || l.u; });
+  var sk = (t.skill && t.skill.n) ? t.skill.n : '';
+  var p;
+  if (sk) {
+    p = 'Gunakan skill "' + sk + '".\n';
+    p += 'Task: ' + t.name + ', langkah ' + (i + 1) + ' dari ' + t.steps.length + ': ' + s.t + '.\n';
+    if (ls.length) { p += 'File yang saya lampirkan:\n'; ls.forEach(function (l) { p += '- ' + (l.n || 'File') + '\n'; }); }
+    p += '\nTanyakan dulu data yang kurang, lalu isi file dan periksa hasilnya.';
+    return p;
+  }
+  p = 'Saya sedang mengerjakan task "' + t.name + '", langkah ' + (i + 1) + ' dari ' + t.steps.length + ': ' + s.t + '.\n';
+  if (s.d) p += 'Penjelasan langkah: ' + s.d + '\n';
+  if (s.tim) p += 'Tim yang terlibat: ' + s.tim + '\n';
+  if (ls.length) { p += 'Template dan file referensi yang dipakai:\n'; ls.forEach(function (l) { p += '- ' + (l.n || 'File') + (l.u ? ' (' + l.u + ')' : '') + '\n'; }); }
+  p += '\nTolong bantu saya mengisi template ini. Tanyakan dulu data yang kurang, lalu isi bagian per bagian dengan bahasa yang mudah dipahami.';
+  return p;
+}
+function copyText(text, done) {
+  function fallback() {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove(); done(ok);
+  }
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+  } else { fallback(); }
+}
+
+/* ---------- Jam dan tanggal ---------- */
+function clockParts() {
+  var d = new Date();
+  return {
+    date: d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+    time: d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
+  };
+}
+function clockHtml() {
+  var c = clockParts();
+  return '<div class="clock"><span class="cd">' + esc(c.date) + '</span><span class="ct">' + esc(c.time) + '</span></div>';
+}
+setInterval(function () {
+  var c = clockParts();
+  [].forEach.call(document.querySelectorAll('.clock'), function (el) {
+    var d = el.querySelector('.cd'), t = el.querySelector('.ct');
+    if (d && d.textContent !== c.date) d.textContent = c.date;
+    if (t) t.textContent = c.time;
+  });
+}, 1000);
+
+/* ---------- Tampilan: daftar task ---------- */
+function viewHome() {
+  var h = '<div class="bar"><div class="hl"><div class="bigscript" role="heading" aria-level="1">Work Journal</div><div class="sub">Pick a task to see its workflow</div></div>' + clockHtml() + '</div>' +
+    
+    '<input type="file" id="file" accept=".json,application/json" style="display:none">' + guideBox() + '<div id="dirty">' + dirtyBox() + '</div>' + fsBox();
+  if (!state.tasks.length) h += '<div class="card sub">Belum ada task. Klik "New flow" untuk mulai.</div>';
+  h += '<div class="folders">';
+  state.tasks.forEach(function (t, ti) {
+    h += '<button class="task" data-act="open" data-id="' + esc(t.id) + '"><b>' + esc(t.name) + '</b>' +
+      '<div class="sub">' + esc(t.cat || 'Tanpa kategori') + ' · ' + t.steps.length + ' langkah · diperbarui ' + esc(showDate(t.upd)) + '</div></button>';
+  });
+  h += '<div class="btns toolbar"><button class="primary" data-act="newtask">+ New flow</button>' +
+    '<button data-act="export">Export backup</button>' +
+    '<button data-act="import">Import backup</button></div>';
+  h += '</div>';
+  h += '<div class="msg">' + esc(msg) + '</div>' +
+    '<div class="foot">Data is saved in this browser only. To share it with teammates, use Export backup, then upload the file to your team\'s SharePoint or Google Drive. Teammates open it with Import backup.</div>';
+  app.innerHTML = h;
+  var f = document.getElementById('file');
+  f.onchange = function () { importBackup(f.files[0]); };
+}
+
+/* ---------- Kotak skill Claude per task ---------- */
+function skillBox(t) {
+  var sk = t.skill || { n: '', u: '' }, u = safeUrl(sk.u);
+  return '<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><b>Claude skill for this task</b>' +
+    '<div class="sub" style="margin:2px 0 8px">Skill dipasang sekali di akun Claude masing-masing. Setelah itu cukup lampirkan template dan minta Claude mengisinya.</div>' +
+    '<div class="row2"><div><label>Skill name</label><input type="text" data-sk="n" value="' + esc(sk.n) + '"></div>' +
+    '<div><label>Skill file link (zip, https://...)</label><input type="url" data-sk="u" value="' + esc(sk.u) + '"></div></div>' +
+    (u ? '<div style="margin-top:6px"><a href="' + esc(u) + '" target="_blank" rel="noopener">Download skill ↗</a></div>' : '') +
+    '<details style="margin-top:8px"><summary class="sub" style="cursor:pointer">How to install the skill</summary>' +
+    '<p style="font-size:14px;margin:8px 0 4px"><b>Apa itu skill Claude?</b> Skill adalah paket petunjuk kerja yang disimpan di akun Claude Anda. Isinya aturan dan panduan untuk satu jenis pekerjaan, misalnya mengisi file PIM dan Master Data. Setelah terpasang, Claude otomatis tahu cara mengerjakannya, jadi Anda tidak perlu menjelaskan ulang atau menempel prompt panjang. Skill cukup dipasang sekali di akun Anda.</p>' +
+    '<ol style="font-size:14px;margin:6px 0 0 18px;padding:0"><li>Unduh file zip skill dari tautan di atas.</li>' +
+    '<li>Buka pengaturan Claude Anda, cari bagian Skills (bisa juga bernama Capabilities), lalu unggah file zip.</li>' +
+    '<li>Setelah terpasang, buka chat baru di Claude, lampirkan template dari tautan di langkah yang sedang dikerjakan, lalu tulis permintaan, misalnya "bantu isi PIM". Kalau Claude tidak memakai skill-nya, sebut nama skill di pesan.</li></ol></details></div>';
+}
+
+function ticketRow(label, field, t) {
+  var u = safeUrl(t[field]);
+  return '<label>' + label + '</label><div class="linkrow" style="grid-template-columns:1fr auto"><input type="url" data-f="' + field + '" placeholder="https://..." value="' + esc(t[field]) + '">' +
+    (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">Create ticket ↗</a>' : '<span></span>') + '</div>';
+}
+
+/* ---------- Tampilan: flow satu task ---------- */
+function viewTask() {
+  var t = getTask();
+  if (!t) { cur = null; return viewHome(); }
+  if (sel >= t.steps.length) sel = Math.max(0, t.steps.length - 1);
+  var s = t.steps[sel];
+  var h = '<div class="back"><button data-act="back">← All tasks</button>' +
+    (fsState === 'on' ? ' <span id="fsline" class="sub">✓ Tersimpan otomatis ke ' + esc(fh.name) + '</span>' : fsState === 'need-permission' ? ' <span class="sub" style="color:var(--danger)">File belum tersambung. Kembali ke All tasks untuk mengizinkan.</span>' : '') + '</div><div id="dirty">' + dirtyBox() + '</div>' +
+    '<div class="card" style="margin-bottom:12px">' +
+    '<div class="row2"><div><label>Task name</label><input type="text" data-f="name" value="' + esc(t.name) + '"></div>' +
+    '<div><label>Category</label><input type="text" data-f="cat" value="' + esc(t.cat) + '"></div></div>' +
+    '<div class="sub" style="margin-top:8px">Terakhir diperbarui ' + esc(showDate(t.upd)) + '</div></div>';
+
+  var head = h; h = '';
+  if (s) {
+    h += '<div class="card"><label>Step name</label><input type="text" data-s="t" value="' + esc(s.t) + '">' +
+      '<label>Description</label><textarea data-s="d">' + esc(s.d) + '</textarea>' +
+      '<label>Teams involved (separate with commas, leave empty if none)</label><input type="text" data-s="tim" value="' + esc(s.tim) + '">';
+    if (s.tim) s.tim.split(',').forEach(function (x) { if (x.trim()) h += '<span class="tag">' + esc(x.trim()) + '</span>'; });
+    h += '<label>Templates and reference files (name and https:// link)</label>';
+    (s.links || []).forEach(function (l, k) {
+      var u = safeUrl(l.u);
+      h += '<div class="linkrow"><input type="text" data-l="n" data-k="' + k + '" placeholder="File name" value="' + esc(l.n) + '">' +
+    '<input type="url" data-l="u" data-k="' + k + '" placeholder="https://..." value="' + esc(l.u) + '">' +
+    (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">Open ↗</a>' : '<span></span>') +
+    '<button class="small danger" data-act="dellink" data-k="' + k + '" aria-label="Delete link">✕</button></div>';
+    });
+    h += '<div style="margin-top:6px"><button class="small" data-act="addlink">+ Add link</button></div>';
+    h += '<label>Personal notes</label><textarea class="note" data-s="note">' + esc(s.note) + '</textarea>' +
+      '<div class="tools">' +
+      '<button class="small" data-act="left"' + (sel === 0 ? ' disabled' : '') + '>↑ Move up</button>' +
+      '<button class="small" data-act="right"' + (sel === t.steps.length - 1 ? ' disabled' : '') + '>↓ Move down</button>' +
+      '<button class="small danger" data-act="delstep">Delete this step</button>' +
+      '<span style="flex:1"></span><button class="small danger" data-act="deltask">Delete task</button></div></div>';
+  } else if (!t.steps.length) {
+    h += '<div class="card sub">Task ini belum punya kotak. Klik "Insert more step".<div class="tools"><button class="small danger" data-act="deltask">Delete task</button></div></div>';
+  }
+var form = h; h = head + '<div class="card skillcard" style="margin-bottom:12px">' + skillBox(t) + '</div>';
+var LC = ['#e8c3ca', '#c4d4c7', '#e6cfaa', '#d3c3d3', '#c0d0df', '#e5bfae'];
+h += '<div class="stack">';
+t.steps.forEach(function (x, i) {
+  var tabLeft = 'left:' + ((i % 4) * 22) + '%', st = '--lc:' + LC[i % LC.length] + '';
+  var label = '<span class="ltab" style="' + tabLeft + '">Step ' + (i + 1) + '</span><span class="lname" id="lbl' + i + '">' + esc(x.t) + '</span>';
+  if (i === sel) h += '<div class="layer open" style="' + st + '">' + label + '<button class="small closeb" data-act="closestep">Close ▲</button>' + form + '</div>';
+  else h += '<button class="layer" data-act="pick" data-i="' + i + '" style="' + st + '">' + label + '</button>';
+});
+h += '</div><div style="margin-top:18px"><button class="small" data-act="addstep">+ Insert more step</button></div>' +
+    '<div class="card ticketcard" style="margin-top:22px"><b>Ticket links</b>' + ticketRow('Content team', 'ticketContent', t) + ticketRow('Webops team', 'ticketWebops', t) + '</div>';
+  h += '<div class="msg" id="msg">' + esc(msg) + '</div>';
+  app.innerHTML = h;
+}
+
+function draw() { cur === null ? viewHome() : viewTask(); }
+
+/* ---------- Klik tombol ---------- */
+app.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  var act = b.dataset.act, t = cur ? getTask() : null;
+  msg = '';
+  if (act === 'open') { cur = b.dataset.id; sel = 0; }
+  else if (act === 'back') { cur = null; }
+  else if (act === 'newtask') {
+    var nt = { id: uid(), name: 'New task', cat: '', upd: today(), skill: { n: '', u: '' }, steps: [newStep(), newStep(), newStep()] };
+    state.tasks.push(nt); save(); cur = nt.id; sel = 0;
+    msg = 'Kerangka kosong dibuat. Tinggal diisi.';
+  }
+  else if (act === 'guideedit') { editGuide = true; if (!state.guide) state.guide = DEFAULT_GUIDE; }
+  else if (act === 'guidesave') { editGuide = false; }
+  else if (act === 'guidereset') { if (!confirm('Kembalikan petunjuk ke teks awal? Tulisan Anda akan terganti.')) return; state.guide = DEFAULT_GUIDE; save(); }
+  else if (act === 'export') { return exportBackup(); }
+  else if (act === 'fsnew') { fsConnect(false); return; }
+  else if (act === 'fsopen') { fsConnect(true); return; }
+  else if (act === 'fsresume') { fsResume(); return; }
+  else if (act === 'fsoff') { fsDisconnect(); return; }
+  else if (act === 'import') { document.getElementById('file').click(); return; }
+  else if (act === 'pick') { sel = +b.dataset.i; }
+  else if (act === 'closestep') { sel = -1; }
+  else if (act === 'addstep') { t.steps.push(newStep()); sel = t.steps.length - 1; touch(t); }
+  else if (act === 'addlink') { var st = t.steps[sel]; st.links = st.links || []; st.links.push({ n: '', u: '' }); touch(t); }
+  else if (act === 'dellink') { t.steps[sel].links.splice(+b.dataset.k, 1); touch(t); }
+  else if (act === 'left' && sel > 0) { t.steps.splice(sel - 1, 0, t.steps.splice(sel, 1)[0]); sel--; touch(t); }
+  else if (act === 'right' && sel < t.steps.length - 1) { t.steps.splice(sel + 1, 0, t.steps.splice(sel, 1)[0]); sel++; touch(t); }
+  else if (act === 'delstep') {
+    if (!confirm('Hapus kotak "' + t.steps[sel].t + '"?')) return;
+    t.steps.splice(sel, 1); touch(t);
+  }
+  else if (act === 'deltask') {
+    if (!confirm('Hapus task "' + t.name + '" beserta semua kotaknya? Ini tidak bisa dibatalkan kecuali Anda punya file cadangan.')) return;
+    state.tasks = state.tasks.filter(function (x) { return x.id !== t.id; }); save(); cur = null;
+  }
+  else if (act === 'copy') {
+    copyText(buildPrompt(t, t.steps[sel], sel), function (ok) {
+      msg = ok ? 'Pesan tersalin. Tempel ke Claude Anda, lalu lampirkan template. Skill harus sudah terpasang.' : 'Gagal menyalin otomatis. Teks pesan sudah terpilih di atas, tekan Cmd+C (Ctrl+C di Windows) untuk menyalin.';
+      if (!ok) { var q = document.getElementById('pv'); if (q) { q.focus(); q.select(); } }
+      var m = document.getElementById('msg'); if (m) m.textContent = msg;
+    });
+    return;
+  }
+  draw();
+});
+
+/* ---------- Ketik di kolom: simpan otomatis ---------- */
+app.addEventListener('input', function (e) {
+  var el = e.target, t = cur ? getTask() : null;
+  if (el.dataset.g) { state.guide = el.value; save(); return; }
+  if (!t) return;
+  if (el.dataset.f) { t[el.dataset.f] = el.value; touch(t); }
+  else if (el.dataset.sk) {
+    t.skill = t.skill || { n: '', u: '' }; t.skill[el.dataset.sk] = el.value; touch(t);
+    var pv1 = document.getElementById('pv'); if (pv1) pv1.value = buildPrompt(t, t.steps[sel], sel);
+  }
+  else if (el.dataset.l) {
+    var st2 = t.steps[sel]; st2.links[+el.dataset.k][el.dataset.l] = el.value; touch(t);
+    var pv0 = document.getElementById('pv'); if (pv0) pv0.value = buildPrompt(t, st2, sel);
+  }
+  else if (el.dataset.s) {
+    var s = t.steps[sel]; s[el.dataset.s] = el.value; touch(t);
+    if (el.dataset.s === 't') { var l = document.getElementById('lbl' + sel); if (l) l.textContent = el.value; }
+    var pv = document.getElementById('pv'); if (pv) pv.value = buildPrompt(t, s, sel);
+  }
+});
+/* Setelah selesai mengetik di kolom tim/tautan, tampilkan ulang supaya label dan tautan ikut berubah */
+app.addEventListener('change', function (e) {
+  var k = e.target.dataset && e.target.dataset.s;
+  if (k === 'tim' || (e.target.dataset && (/^ticket/.test(e.target.dataset.f || '') || e.target.dataset.l === 'u' || e.target.dataset.sk === 'u'))) draw();
+});
+
+/* Ingat apakah petunjuk dibuka atau ditutup */
+app.addEventListener('toggle', function (e) {
+  if (e.target.id !== 'guide') return;
+  guideOpen = e.target.open;
+  try { localStorage.setItem(GKEY, guideOpen ? '0' : '1'); } catch (x) {}
+}, true);
+
+load();
+draw();
+fsInit();
+</script>
+</body>
+</html>
